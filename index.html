@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Career Scout Agent — AI-агент для поиска работы</title>
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #12121a;
+            --surface2: #1a1a2e;
+            --accent: #6c5ce7;
+            --accent2: #a29bfe;
+            --green: #00e676;
+            --orange: #ffa726;
+            --red: #ef5350;
+            --text: #e8e8f0;
+            --text2: #9090a8;
+            --border: #2a2a3e;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        .grain {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+            z-index: 9999;
+        }
+
+        .glow-orb {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .glow-orb.purple { background: var(--accent); top: -200px; right: -200px; }
+        .glow-orb.blue { background: #0984e3; bottom: -200px; left: -200px; }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* HERO */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 80px 0;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            background: rgba(108, 92, 231, 0.15);
+            border: 1px solid rgba(108, 92, 231, 0.3);
+            border-radius: 100px;
+            font-size: 13px;
+            color: var(--accent2);
+            margin-bottom: 32px;
+            width: fit-content;
+        }
+        .badge .dot {
+            width: 8px; height: 8px;
+            background: var(--green);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        h1 {
+            font-size: clamp(36px, 6vw, 64px);
+            font-weight: 800;
+            line-height: 1.1;
+            letter-spacing: -2px;
+            margin-bottom: 24px;
+        }
+        h1 .highlight {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 18px;
+            color: var(--text2);
+            max-width: 600px;
+            margin-bottom: 40px;
+        }
+
+        .cta-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-family: inherit;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        .btn-primary:hover { background: #5a4bd6; transform: translateY(-2px); }
+        .btn-secondary {
+            background: var(--surface2);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+        /* SECTIONS */
+        section {
+            padding: 80px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .section-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: var(--accent2);
+            margin-bottom: 16px;
+        }
+
+        h2 {
+            font-size: clamp(28px, 4vw, 40px);
+            font-weight: 700;
+            letter-spacing: -1px;
+            margin-bottom: 40px;
+        }
+
+        /* ROLE CARDS */
+        .role-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 16px;
+        }
+        .role-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 28px;
+            transition: all 0.3s;
+        }
+        .role-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 32px rgba(108, 92, 231, 0.15);
+        }
+        .role-card h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+        .role-card p {
+            font-size: 14px;
+            color: var(--text2);
+        }
+        .role-card .tag {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 4px 10px;
+            background: rgba(108, 92, 231, 0.15);
+            border-radius: 6px;
+            font-size: 12px;
+            color: var(--accent2);
+        }
+
+        /* SKILLS */
+        .skills-section { display: flex; flex-direction: column; gap: 32px; }
+        .skill-category h3 {
+            font-size: 16px;
+            color: var(--accent2);
+            margin-bottom: 16px;
+        }
+        .skill-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .skill {
+            padding: 8px 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .skill:hover { border-color: var(--accent); }
+        .skill.critical {
+            border-color: var(--green);
+            background: rgba(0, 230, 118, 0.08);
+        }
+        .skill.critical::before {
+            content: "★ ";
+            color: var(--green);
+        }
+
+        /* ARCHITECTURE */
+        .arch-diagram {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            overflow-x: auto;
+            margin-bottom: 32px;
+        }
+        .arch-diagram pre {
+            font-size: 14px;
+            line-height: 1.5;
+            color: var(--accent2);
+        }
+
+        .pipeline {
+            display: flex;
+            gap: 0;
+            overflow-x: auto;
+            padding-bottom: 16px;
+        }
+        .pipeline-step {
+            flex: 1;
+            min-width: 200px;
+            padding: 24px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            position: relative;
+        }
+        .pipeline-step:first-child { border-radius: 16px 0 0 16px; }
+        .pipeline-step:last-child { border-radius: 0 16px 16px 0; }
+        .pipeline-step:not(:last-child)::after {
+            content: "→";
+            position: absolute;
+            right: -8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 20px;
+            color: var(--accent);
+            z-index: 2;
+            background: var(--bg);
+            padding: 4px;
+        }
+        .pipeline-step .step-num {
+            font-size: 12px;
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+        .pipeline-step h4 {
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+        .pipeline-step p {
+            font-size: 13px;
+            color: var(--text2);
+        }
+
+        /* SPRINT */
+        .sprint-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+        .sprint-item {
+            display: flex;
+            gap: 24px;
+            padding: 24px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .sprint-item:last-child { border-bottom: none; }
+        .sprint-num {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent);
+            min-width: 80px;
+            padding-top: 2px;
+        }
+        .sprint-content h4 {
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+        .sprint-content .duration {
+            font-size: 13px;
+            color: var(--orange);
+            margin-bottom: 8px;
+        }
+        .sprint-content ul {
+            list-style: none;
+            padding: 0;
+        }
+        .sprint-content li {
+            font-size: 14px;
+            color: var(--text2);
+            padding: 2px 0;
+        }
+        .sprint-content li::before {
+            content: "▸ ";
+            color: var(--accent);
+        }
+
+        /* CHECKLIST FIT */
+        .fit-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+        .fit-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-size: 14px;
+        }
+        .fit-icon { font-size: 20px; flex-shrink: 0; }
+        .fit-icon.yes { color: var(--green); }
+        .fit-icon.maybe { color: var(--orange); }
+
+        /* SOURCES */
+        .source-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+        .source-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+        }
+        .source-card h4 {
+            font-size: 16px;
+            margin-bottom: 12px;
+        }
+        .source-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .source-card li {
+            font-size: 14px;
+            color: var(--text2);
+            padding: 4px 0;
+        }
+        .source-card li a {
+            color: var(--accent2);
+            text-decoration: none;
+        }
+        .source-card li a:hover { text-decoration: underline; }
+
+        /* OUTREACH TEMPLATE */
+        .template-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            margin-top: 24px;
+        }
+        .template-block pre {
+            font-size: 14px;
+            white-space: pre-wrap;
+            color: var(--text2);
+            line-height: 1.8;
+        }
+        .template-block .var {
+            color: var(--accent2);
+            background: rgba(108, 92, 231, 0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* QUICK START */
+        .qs-steps {
+            counter-reset: qs;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .qs-step {
+            counter-increment: qs;
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+            padding: 20px 24px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+        .qs-step::before {
+            content: counter(qs);
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--accent);
+            min-width: 32px;
+        }
+        .qs-step p {
+            font-size: 15px;
+        }
+        .qs-step .sub {
+            font-size: 13px;
+            color: var(--text2);
+            margin-top: 4px;
+        }
+
+        /* FOOTER */
+        footer {
+            padding: 40px 0;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text2);
+            font-size: 13px;
+        }
+        footer a { color: var(--accent2); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+
+        /* RESPONSIVE */
+        @media (max-width: 640px) {
+            .pipeline { flex-direction: column; }
+            .pipeline-step { border-radius: 0 !important; }
+            .pipeline-step:first-child { border-radius: 16px 16px 0 0 !important; }
+            .pipeline-step:last-child { border-radius: 0 0 16px 16px !important; }
+            .pipeline-step:not(:last-child)::after { display: none; }
+            .sprint-item { flex-direction: column; gap: 8px; }
+        }
+
+        /* CODE BLOCK */
+        .code-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 24px;
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 16px 0;
+        }
+        .code-block code {
+            color: var(--accent2);
+        }
+
+        /* NAV */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            z-index: 100;
+            padding: 12px 0;
+        }
+        nav .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        nav .logo {
+            font-weight: 800;
+            font-size: 16px;
+            letter-spacing: -0.5px;
+        }
+        nav .nav-links {
+            display: flex;
+            gap: 24px;
+        }
+        nav .nav-links a {
+            color: var(--text2);
+            text-decoration: none;
+            font-size: 13px;
+            transition: color 0.2s;
+        }
+        nav .nav-links a:hover { color: var(--text); }
+        @media (max-width: 640px) {
+            nav .nav-links { display: none; }
+        }
+
+        /* STATS ROW */
+        .stats-row {
+            display: flex;
+            gap: 32px;
+            margin: 40px 0;
+            flex-wrap: wrap;
+        }
+        .stat {
+            display: flex;
+            flex-direction: column;
+        }
+        .stat .num {
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--accent2);
+        }
+        .stat .label {
+            font-size: 13px;
+            color: var(--text2);
+        }
+    </style>
+</head>
+<body>
+    <div class="grain"></div>
+    <div class="glow-orb purple"></div>
+    <div class="glow-orb blue"></div>
+
+    <nav>
+        <div class="container">
+            <div class="logo">career.scout</div>
+            <div class="nav-links">
+                <a href="#roles">Роли</a>
+                <a href="#skills">Навыки</a>
+                <a href="#architecture">Архитектура</a>
+                <a href="#sprint">Спринты</a>
+                <a href="#start">Старт</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- HERO -->
+        <section class="hero" style="border-top: none;">
+            <div class="badge">
+                <span class="dot"></span>
+                AI-powered career agent
+            </div>
+            <h1>
+                Находит<br>
+                <span class="highlight">возможности,</span><br>
+                пока ты спишь
+            </h1>
+            <p class="subtitle">
+                AI-агент для технических предпринимателей, который парсит вакансии,
+                оценивает fit и генерирует персонализированный аутрич.
+                24/7. Автоматически.
+            </p>
+            <div class="cta-row">
+                <a href="https://github.com/TimmyZinin/egor-career-agent" class="btn btn-primary">
+                    GitHub Repo →
+                </a>
+                <a href="#architecture" class="btn btn-secondary">
+                    Архитектура
+                </a>
+            </div>
+
+            <div class="stats-row">
+                <div class="stat">
+                    <span class="num">6ч</span>
+                    <span class="label">Цикл сканирования</span>
+                </div>
+                <div class="stat">
+                    <span class="num">8+</span>
+                    <span class="label">Источников</span>
+                </div>
+                <div class="stat">
+                    <span class="num">3</span>
+                    <span class="label">AI-агента в пайплайне</span>
+                </div>
+                <div class="stat">
+                    <span class="num">~10д</span>
+                    <span class="label">До рабочего MVP</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ROLES -->
+        <section id="roles">
+            <div class="section-label">01 / Позиционирование</div>
+            <h2>Целевые роли на рынке</h2>
+            <div class="role-grid">
+                <div class="role-card">
+                    <h3>Technical Co-Founder</h3>
+                    <p>Технический партнёр стартапа. Входишь в долю, строишь продукт с нуля.</p>
+                    <span class="tag">equity + impact</span>
+                </div>
+                <div class="role-card">
+                    <h3>Fractional CTO</h3>
+                    <p>CTO на частичную занятость для 2-3 стартапов одновременно.</p>
+                    <span class="tag">$150-300/hr</span>
+                </div>
+                <div class="role-card">
+                    <h3>Startup Studio Engineer</h3>
+                    <p>Строишь MVP за MVP в студийном формате. Конвейер продуктов.</p>
+                    <span class="tag">ФРИИ / Kinetik</span>
+                </div>
+                <div class="role-card">
+                    <h3>Builder-for-Equity</h3>
+                    <p>Строишь продукт за долю. Без зарплаты, но с upside.</p>
+                    <span class="tag">high risk / high reward</span>
+                </div>
+                <div class="role-card">
+                    <h3>Outsource Tech Lead</h3>
+                    <p>Лидишь команду на аутсорсе с фокусом на результат, не на часы.</p>
+                    <span class="tag">stable income</span>
+                </div>
+                <div class="role-card">
+                    <h3>Indie Hacker Partner</h3>
+                    <p>Партнёришься с инди-хакером. Быстрые запуски, быстрый revenue.</p>
+                    <span class="tag">bootstrapped</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- SKILLS -->
+        <section id="skills">
+            <div class="section-label">02 / Что ценит наниматель</div>
+            <h2>Навыки, которые решают</h2>
+            <div class="skills-section">
+                <div class="skill-category">
+                    <h3>Hard Skills</h3>
+                    <div class="skill-list">
+                        <span class="skill critical">MVP за 2-4 недели</span>
+                        <span class="skill critical">Backend-архитектура</span>
+                        <span class="skill critical">Финтех / платёжки</span>
+                        <span class="skill">Крипто / Web3</span>
+                        <span class="skill">DevOps / CI/CD</span>
+                        <span class="skill">Системный дизайн</span>
+                        <span class="skill">API-интеграции</span>
+                        <span class="skill">SQL + NoSQL</span>
+                    </div>
+                </div>
+                <div class="skill-category">
+                    <h3>Soft Skills (это решает на 60%)</h3>
+                    <div class="skill-list">
+                        <span class="skill critical">Ownership — "я отвечаю за результат"</span>
+                        <span class="skill critical">Скорость решений</span>
+                        <span class="skill">Бизнес-мышление</span>
+                        <span class="skill">Коммуникация сложного простыми словами</span>
+                        <span class="skill">Толерантность к хаосу</span>
+                    </div>
+                </div>
+                <div class="skill-category">
+                    <h3>Красные флаги (чего НЕ делать)</h3>
+                    <div class="skill-list">
+                        <span class="skill" style="border-color: var(--red);">"Мне нужно ТЗ на 50 страниц"</span>
+                        <span class="skill" style="border-color: var(--red);">"Только React / только Python"</span>
+                        <span class="skill" style="border-color: var(--red);">"Давайте полгода на архитектуру"</span>
+                        <span class="skill" style="border-color: var(--red);">Портфолио из учебных проектов</span>
+                    </div>
+                </div>
+            </div>
+
+            <h2 style="margin-top: 60px;">Самодиагностика: Егор</h2>
+            <div class="fit-grid">
+                <div class="fit-item">
+                    <span class="fit-icon yes">&#10003;</span>
+                    <div>
+                        <div>Быстрый MVP</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Фокус на результат за небольшие бюджеты</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon yes">&#10003;</span>
+                    <div>
+                        <div>Backend-системы</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Строил системы на бэкенде</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon yes">&#10003;</span>
+                    <div>
+                        <div>Финтех</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Premium skill — мало кто умеет</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon yes">&#10003;</span>
+                    <div>
+                        <div>Крипто / трейдинг</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Ниша, которая платит 2-3x</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon yes">&#10003;</span>
+                    <div>
+                        <div>Предпринимательский опыт</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Понимает бизнес, а не только код</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon maybe">?</span>
+                    <div>
+                        <div>Full-stack</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Нужно уточнить фронтенд</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon maybe">?</span>
+                    <div>
+                        <div>DevOps</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Нужно уточнить</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon maybe">?</span>
+                    <div>
+                        <div>Оформленное портфолио</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Главный гэп — упаковка</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ARCHITECTURE -->
+        <section id="architecture">
+            <div class="section-label">03 / Архитектура агента</div>
+            <h2>Career Scout: 3 агента в пайплайне</h2>
+
+            <div class="pipeline">
+                <div class="pipeline-step">
+                    <div class="step-num">AGENT 01</div>
+                    <h4>SCRAPER</h4>
+                    <p>Парсит Telegram, LinkedIn, vc.ru, hh.ru каждые 6 часов. Собирает сырые возможности.</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="step-num">AGENT 02</div>
+                    <h4>MATCHER</h4>
+                    <p>Claude Sonnet оценивает каждую возможность по 5 критериям. Порог: score >= 7.</p>
+                </div>
+                <div class="pipeline-step">
+                    <div class="step-num">AGENT 03</div>
+                    <h4>OUTREACH</h4>
+                    <p>Генерирует персонализированное сообщение. Отправляет в Telegram с кнопками.</p>
+                </div>
+            </div>
+
+            <div class="arch-diagram">
+                <pre>
+┌──────────────────────────────────────────────────┐
+│              CAREER SCOUT AGENT                  │
+├──────────────────────────────────────────────────┤
+│                                                  │
+│  ┌──────────┐  ┌───────────┐  ┌──────────────┐  │
+│  │ SCRAPER  │  │  MATCHER  │  │   OUTREACH   │  │
+│  │          │→ │           │→ │              │  │
+│  │ Telethon │  │  Claude   │  │  Draft msg   │  │
+│  │ BS4      │  │  Sonnet   │  │  TG notify   │  │
+│  │ requests │  │  5 scores │  │  Track CRM   │  │
+│  └────┬─────┘  └─────┬─────┘  └──────┬───────┘  │
+│       │              │               │           │
+│  ┌────▼─────┐  ┌─────▼─────┐  ┌──────▼───────┐  │
+│  │ Sources  │  │  Profile  │  │   Telegram   │  │
+│  │  Config  │  │    DB     │  │     Bot      │  │
+│  └──────────┘  └───────────┘  └──────────────┘  │
+│                                                  │
+│  Storage: SQLite → PostgreSQL                    │
+│  Deploy:  Docker → RUVDS / Railway               │
+│  CI/CD:   GitHub Actions                         │
+└──────────────────────────────────────────────────┘</pre>
+            </div>
+
+            <h3 style="margin-bottom: 16px;">Matcher Scoring (5 критериев)</h3>
+            <div class="fit-grid">
+                <div class="fit-item">
+                    <span class="fit-icon" style="color:var(--accent2);">R</span>
+                    <div>
+                        <div>Relevance</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Соответствие навыкам кандидата</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon" style="color:var(--accent2);">U</span>
+                    <div>
+                        <div>Urgency</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Срочность — выше = лучше шанс</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon" style="color:var(--accent2);">C</span>
+                    <div>
+                        <div>Compensation</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Equity, зарплата, перспектива</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon" style="color:var(--accent2);">F</span>
+                    <div>
+                        <div>Culture Fit</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Стиль работы и ценности</div>
+                    </div>
+                </div>
+                <div class="fit-item">
+                    <span class="fit-icon" style="color:var(--accent2);">G</span>
+                    <div>
+                        <div>Growth</div>
+                        <div class="sub" style="font-size:12px;color:var(--text2);">Потенциал: рынок, команда, продукт</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SOURCES -->
+        <section id="sources">
+            <div class="section-label">04 / Где искать прямо сейчас</div>
+            <h2>Источники возможностей</h2>
+            <div class="source-grid">
+                <div class="source-card">
+                    <h4>Telegram</h4>
+                    <ul>
+                        <li>@cofoundit</li>
+                        <li>@founder_search</li>
+                        <li>@startupoftheday</li>
+                        <li>@vc_ru_startups</li>
+                    </ul>
+                </div>
+                <div class="source-card">
+                    <h4>Россия</h4>
+                    <ul>
+                        <li>vc.ru — "Ищу сооснователя"</li>
+                        <li>Хабр Фриланс — стартапы</li>
+                        <li>ФРИИ Startup Studio</li>
+                        <li>Резиденты Сколково</li>
+                    </ul>
+                </div>
+                <div class="source-card">
+                    <h4>International</h4>
+                    <ul>
+                        <li><a href="https://ycombinator.com/cofounder-matching">YC Co-Founder Matching</a></li>
+                        <li><a href="https://wellfound.com">AngelList / Wellfound</a></li>
+                        <li><a href="https://indiehackers.com">Indie Hackers</a></li>
+                        <li><a href="https://toptal.com">Toptal (Fractional CTO)</a></li>
+                    </ul>
+                </div>
+                <div class="source-card">
+                    <h4>LinkedIn Search</h4>
+                    <ul>
+                        <li>"looking for" "technical co-founder"</li>
+                        <li>"ищу" "технического сооснователя"</li>
+                        <li>"fractional CTO" "early stage"</li>
+                        <li>"CTO" "part-time" "startup"</li>
+                    </ul>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 40px; margin-bottom: 12px;">Шаблон холодного аутрича</h3>
+            <div class="template-block">
+                <pre>Привет! Видел <span class="var">[пост / проект / питч]</span>.
+
+Я — технический предприниматель с опытом в финтехе и крипте.
+Строю MVP быстро и за разумные бюджеты.
+
+Последний кейс: <span class="var">[конкретный пример, 1 предложение]</span>.
+
+Если ищешь технического партнёра — давай созвонимся на 15 мин.
+Без обязательств, просто посмотрим, есть ли fit.</pre>
+            </div>
+            <p style="margin-top: 16px; color: var(--text2); font-size: 14px;">
+                Правило: <strong style="color: var(--green);">10 сообщений/день</strong> = 2-3 созвона/неделю = 1 партнёрство/месяц.
+            </p>
+        </section>
+
+        <!-- SPRINT -->
+        <section id="sprint">
+            <div class="section-label">05 / Спринт-план</div>
+            <h2>От нуля до работающего агента</h2>
+            <div class="sprint-timeline">
+                <div class="sprint-item">
+                    <div class="sprint-num">Sprint 0</div>
+                    <div class="sprint-content">
+                        <h4>Foundation</h4>
+                        <div class="duration">1 день</div>
+                        <ul>
+                            <li>Создать репо, структуру проекта</li>
+                            <li>Заполнить profile.yaml</li>
+                            <li>Настроить .env, Dockerfile</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="sprint-item">
+                    <div class="sprint-num">Sprint 1</div>
+                    <div class="sprint-content">
+                        <h4>Scraper MVP</h4>
+                        <div class="duration">2-3 дня</div>
+                        <ul>
+                            <li>Telegram scraper (Telethon, 3-5 каналов)</li>
+                            <li>Парсер vc.ru (requests + BS4)</li>
+                            <li>SQLite хранение</li>
+                            <li>Тесты</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="sprint-item">
+                    <div class="sprint-num">Sprint 2</div>
+                    <div class="sprint-content">
+                        <h4>Matcher</h4>
+                        <div class="duration">2 дня</div>
+                        <ul>
+                            <li>Промпт для оценки возможностей</li>
+                            <li>Интеграция Claude API (Sonnet)</li>
+                            <li>Scoring pipeline: raw → scored</li>
+                            <li>Фильтрация по порогу >= 7</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="sprint-item">
+                    <div class="sprint-num">Sprint 3</div>
+                    <div class="sprint-content">
+                        <h4>Notifier + Bot</h4>
+                        <div class="duration">2 дня</div>
+                        <ul>
+                            <li>Telegram-бот для уведомлений</li>
+                            <li>Inline-кнопки: Написать / Пропустить / Позже</li>
+                            <li>Генерация драфта сообщения</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="sprint-item">
+                    <div class="sprint-num">Sprint 4</div>
+                    <div class="sprint-content">
+                        <h4>Deploy + Automate</h4>
+                        <div class="duration">1-2 дня</div>
+                        <ul>
+                            <li>Cron-scheduler (каждые 6 часов)</li>
+                            <li>Docker-compose</li>
+                            <li>Деплой на RUVDS / Railway</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="sprint-item">
+                    <div class="sprint-num">Sprint 5</div>
+                    <div class="sprint-content">
+                        <h4>Iterate</h4>
+                        <div class="duration">ongoing</div>
+                        <ul>
+                            <li>LinkedIn scraper</li>
+                            <li>ML на основе реакций (что нравится → больше такого)</li>
+                            <li>Дашборд с воронкой</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- QUICK START -->
+        <section id="start">
+            <div class="section-label">06 / Быстрый старт</div>
+            <h2>Действия прямо сейчас</h2>
+            <h3 style="margin-bottom: 16px;">Без агента (сегодня)</h3>
+            <div class="qs-steps">
+                <div class="qs-step">
+                    <div>
+                        <p>Обнови LinkedIn-заголовок</p>
+                        <div class="sub">"Technical Co-Founder | Fintech & Crypto | Fast MVP Builder"</div>
+                    </div>
+                </div>
+                <div class="qs-step">
+                    <div>
+                        <p>Напиши 3 поста о своём опыте</p>
+                        <div class="sub">Кейсы, цифры, результаты — LinkedIn и/или Telegram</div>
+                    </div>
+                </div>
+                <div class="qs-step">
+                    <div>
+                        <p>Подпишись на каналы</p>
+                        <div class="sub">@cofoundit, @founder_search — мониторь каждый день</div>
+                    </div>
+                </div>
+                <div class="qs-step">
+                    <div>
+                        <p>Отправь 10 холодных сообщений</p>
+                        <div class="sub">Используй шаблон выше. Конверсия ~20-30% в созвон</div>
+                    </div>
+                </div>
+                <div class="qs-step">
+                    <div>
+                        <p>Зарегистрируйся на YC Co-Founder Matching</p>
+                        <div class="sub">Бесплатно, глобальный пул фаундеров</div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 40px; margin-bottom: 16px;">С агентом (через неделю)</h3>
+            <div class="code-block">
+                <code>
+git clone https://github.com/TimmyZinin/egor-career-agent<br>
+cd egor-career-agent<br>
+cp config/.env.example config/.env<br>
+# заполни .env и config/profile.yaml<br>
+docker-compose up -d<br>
+# готово — агент сканирует каждые 6 часов
+                </code>
+            </div>
+        </section>
+
+        <footer>
+            <p>
+                Built by <a href="https://github.com/TimmyZinin">Tim Zinin</a> + Claude &mdash;
+                <a href="https://github.com/TimmyZinin/egor-career-agent">View on GitHub</a>
+            </p>
+            <p style="margin-top: 8px;">2026 / AI Corporation</p>
+        </footer>
+    </div>
+</body>
+</html>
